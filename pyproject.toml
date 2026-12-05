@@ -1,0 +1,10 @@
+[project]
+name = "solar-sizer"
+version = "0.1.0"
+description = "Hour-by-hour solar + battery sizing for Ontario homes"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "requests>=2.31", "fastapi>=0.110", "uvicorn>=0.29"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

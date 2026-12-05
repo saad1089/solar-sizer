@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar + battery sizing for Ontario homes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #F2F5F3; --surface: #FFFFFF; --ink: #16241F; --muted: #52615C; --line: #D3DCD8;
+  --sun: #C98A06; --battery: #1F6F6A; --grid: #7C8A86; --bad: #A8402E;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101816; --surface: #17221F; --ink: #E6EEEA; --muted: #9DB0A9; --line: #2C3B37;
+    --sun: #F0B43C; --battery: #4FB3AA; --grid: #8FA09A; --bad: #E07A66;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px;
+  display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; gap: 28px; } }
+h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; font-weight: 700; }
+.lede { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+form { display: grid; gap: 14px; align-self: start; }
+@media (min-width: 861px) and (min-height: 980px) { form { position: sticky; top: 24px; } }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input, select { font: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--battery); outline-offset: 2px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.actions { display: grid; gap: 8px; margin-top: 6px; }
+button { font: inherit; font-weight: 600; font-size: 15px; border-radius: 6px; padding: 10px 14px; cursor: pointer; }
+.primary { background: var(--battery); color: #fff; border: 1px solid var(--battery); }
+.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.answer { font-size: clamp(24px, 3.2vw, 34px); line-height: 1.25; font-weight: 600; margin: 0 0 8px; max-width: 30ch; }
+.answer .n { color: var(--battery); }
+.answer.bad .n { color: var(--bad); }
+.sub { color: var(--muted); margin: 0 0 28px; max-width: 70ch; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px;
+  background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 32px; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface); padding: 14px 16px; }
+.stat b { display: block; font-size: 22px; font-weight: 600; }
+.stat span { font-size: 13px; color: var(--muted); }
+h2 { font-size: 16px; margin: 0 0 4px; }
+.note { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 36px; }
+@media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+.chart { position: relative; height: 240px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+tr.best td { background: color-mix(in srgb, var(--battery) 12%, transparent); font-weight: 600; }
+.error { color: var(--bad); font-size: 14px; min-height: 1em; margin: 0; }
+footer { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form id="f" aria-label="Your home and system">
+    <div>
+      <h1>Should you add solar and a battery?</h1>
+      <p class="lede">Simulates every hour of a year at Ontario time-of-use prices.</p>
+    </div>
+    <fieldset>
+      <legend>Your home</legend>
+      <div class="row">
+        <label>Latitude <input name="latitude" type="number" step="0.0001" value="43.4643"></label>
+        <label>Longitude <input name="longitude" type="number" step="0.0001" value="-80.5204"></label>
+      </div>
+      <label>Yearly electricity use (kWh) <input name="annual_load_kwh" type="number" min="500" step="100" value="9000"></label>
+      <div class="row">
+        <label>Roof pitch (°) <input name="tilt_deg" type="number" min="0" max="90" value="30"></label>
+        <label>Roof direction (°) <input name="azimuth_deg" type="number" min="0" max="360" value="180" title="180 = south"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>System</legend>
+      <div class="row">
+        <label>Solar (kW) <input name="pv_kw" type="number" min="0" step="0.5" value="6"></label>
+        <label>Battery (kWh) <input name="battery_kwh" type="number" min="0" step="0.5" value="10"></label>
+      </div>
+      <label>Battery use
+        <select name="dispatch">
+          <option value="self_consumption">Store extra solar, use it any time</option>
+          <option value="tou">Save stored solar for peak hours</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>Solar cost ($/W) <input name="pv_cost_per_w" type="number" min="0.5" step="0.1" value="2.8"></label>
+        <label>Battery cost ($/kWh) <input name="battery_cost_per_kwh" type="number" min="0" step="50" value="1000"></label>
+      </div>
+      <label>Budget for size search ($) <input name="budget" type="number" min="1000" step="1000" placeholder="No limit"></label>
+      <label>Solar data
+        <select name="source">
+          <option value="estimate">Built-in estimate (offline)</option>
+          <option value="pvwatts">NREL PVWatts (needs API key on server)</option>
+        </select>
+      </label>
+    </fieldset>
+    <div class="actions">
+      <button class="primary" type="submit">Run this system</button>
+      <button class="secondary" type="button" id="size">Find the best size</button>
+    </div>
+    <p class="error" id="err" role="alert"></p>
+  </form>
+
+  <main aria-live="polite">
+    <p class="answer" id="answer">Enter your home’s details and run a system.</p>
+    <p class="sub" id="sub"></p>
+    <div class="stats" id="stats" hidden></div>
+    <div class="charts" id="charts" hidden>
+      <section>
+        <h2>Solar vs. use, by month</h2>
+        <p class="note">kWh produced and used each month.</p>
+        <div class="chart"><canvas id="monthly" aria-label="Monthly production and use"></canvas></div>
+      </section>
+      <section>
+        <h2>A day in July</h2>
+        <p class="note">Solar output, home use and battery charge, hour by hour.</p>
+        <div class="chart"><canvas id="day" aria-label="Hourly solar, use and battery charge on July 15"></canvas></div>
+      </section>
+    </div>
+    <section id="sweep" hidden>
+      <h2>Sizes compared</h2>
+      <p class="note" id="sweepnote"></p>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Solar</th><th>Battery</th><th>Cost</th><th>Saves / yr</th><th>Payback</th><th>25-yr value</th><th>Self-sufficiency</th>
+      </tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </main>
+
+  <footer>Results are estimates. Costs, delivery charges and TOU rates are editable assumptions; check current rates with the Ontario Energy Board. The built-in solar estimate is approximate; use PVWatts data for decisions.</footer>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const money = (v) => v.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
+const num = (v) => Math.round(v).toLocaleString('en-CA');
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const charts = {};
+
+function payload() {
+  const d = Object.fromEntries(new FormData($('f')).entries());
+  for (const k of Object.keys(d)) {
+    if (k === 'dispatch' || k === 'source') continue;
+    d[k] = d[k] === '' ? null : Number(d[k]);
+  }
+  return d;
+}
+
+async function call(path) {
+  $('err').textContent = '';
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });
+    const body = await r.json();
+    if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'One of the values is out of range. Check the form and try again.');
+    return body;
+  } catch (e) {
+    $('err').textContent = e.message || 'The server didn’t respond. Start it with: uvicorn solar_sizer.api:app';
+    return null;
+  }
+}
+
+function sentence(s) {
+  const system = s.battery_kwh > 0 ? `${s.pv_kw} kW of solar with a ${s.battery_kwh} kWh battery` : `${s.pv_kw} kW of solar`;
+  const el = $('answer');
+  el.classList.toggle('bad', s.simple_payback_years === null || s.simple_payback_years > 25);
+  el.innerHTML = s.simple_payback_years === null
+    ? `${system} <span class="n">never pays for itself</span> at these prices.`
+    : `${system} pays for itself in <span class="n">${s.simple_payback_years} years</span>.`;
+  $('sub').textContent = `It would cover ${s.self_sufficiency_pct}% of your electricity and cut your bill from ${money(s.bill_before)} to ${money(s.bill_after)} a year, for ${money(s.capex)} up front.`;
+}
+
+function stats(s) {
+  const el = $('stats');
+  el.hidden = false;
+  el.innerHTML = [
+    [num(s.annual_production_kwh) + ' kWh', 'solar per year'],
+    [s.self_consumption_pct + '%', 'of solar used at home'],
+    [money(s.annual_savings), 'saved per year'],
+    [money(s.npv), 'value over 25 years'],
+  ].map(([b, t]) => `<div class="stat"><b>${b}</b><span>${t}</span></div>`).join('');
+}
+
+function draw(body) {
+  const s = body.summary, d = body.sample_day;
+  $('charts').hidden = false;
+  Chart.defaults.font.family = "'Public Sans', system-ui, sans-serif";
+  Chart.defaults.color = css('--muted');
+  const grid = { color: css('--line') };
+  charts.monthly?.destroy(); charts.day?.destroy();
+  charts.monthly = new Chart($('monthly'), {
+    type: 'bar',
+    data: { labels: s.monthly.month, datasets: [
+      { label: 'Solar', data: s.monthly.production_kwh, backgroundColor: css('--sun') },
+      { label: 'Use', data: s.monthly.load_kwh, backgroundColor: css('--grid') },
+    ] },
+    options: { maintainAspectRatio: false, scales: { y: { grid, title: { display: true, text: 'kWh' } }, x: { grid: { display: false } } } },
+  });
+  charts.day = new Chart($('day'), {
+    data: { labels: [...Array(24).keys()].map(h => `${h}:00`), datasets: [
+      { type: 'line', label: 'Solar', data: d.pv, borderColor: css('--sun'), backgroundColor: css('--sun'), pointRadius: 0, tension: 0.3 },
+      { type: 'line', label: 'Use', data: d.load, borderColor: css('--grid'), backgroundColor: css('--grid'), pointRadius: 0, tension: 0.3 },
+      { type: 'line', label: 'Battery stored', data: d.soc_kwh, borderColor: css('--battery'), backgroundColor: css('--battery'), borderDash: [5, 4], pointRadius: 0, yAxisID: 'soc' },
+    ] },
+    options: { maintainAspectRatio: false, scales: {
+      y: { grid, title: { display: true, text: 'kWh per hour' } },
+      soc: { position: 'right', grid: { display: false }, title: { display: true, text: 'kWh stored' }, min: 0 },
+      x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } } } },
+  });
+}
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = await call('/api/simulate');
+  if (!body) return;
+  sentence(body.summary); stats(body.summary); draw(body);
+});
+
+$('size').addEventListener('click', async () => {
+  const body = await call('/api/size');
+  if (!body) return;
+  $('sweep').hidden = false;
+  if (!body.best) {
+    $('sweepnote').textContent = 'No size fits that budget. Raise the budget or lower the costs.';
+    $('rows').innerHTML = '';
+    return;
+  }
+  $('sweepnote').textContent = `${body.options.length} combinations within budget, ranked by 25-year value. The top row is the recommendation.`;
+  $('rows').innerHTML = body.options.slice(0, 12).map((o, i) => `<tr class="${i === 0 ? 'best' : ''}">
+    <td>${o.pv_kw} kW</td><td>${o.battery_kwh ? o.battery_kwh + ' kWh' : 'None'}</td><td>${money(o.capex)}</td>
+    <td>${money(o.annual_savings)}</td><td>${o.simple_payback_years ?? '—'} yrs</td><td>${money(o.npv)}</td><td>${o.self_sufficiency_pct}%</td></tr>`).join('');
+  const f = $('f');
+  f.pv_kw.value = body.best.pv_kw; f.battery_kwh.value = body.best.battery_kwh;
+  f.requestSubmit();
+});
+</script>
+</body>
+</html>
