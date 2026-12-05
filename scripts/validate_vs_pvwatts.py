@@ -1,7 +1,7 @@
 """Compare the offline production estimate against NREL PVWatts for one or more sites.
 
 Usage:
-    export NREL_API_KEY=your_key            # free at https://developer.nrel.gov/signup/
+    export NREL_API_KEY=your_key            # free at https://developer.nlr.gov/signup/
     python scripts/validate_vs_pvwatts.py   # Waterloo, Toronto, Ottawa by default
 
 Prints annual and monthly error and writes validation.png. Use the annual error as the

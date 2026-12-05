@@ -15,7 +15,7 @@ import requests
 from .models import Site
 
 HOURS = 8760
-PVWATTS_URL = "https://developer.nrel.gov/api/pvwatts/v8.json"
+PVWATTS_URL = "https://developer.nlr.gov/api/pvwatts/v8.json"
 
 # Fraction of clear-sky energy that reaches the panels each month (rough, southern Ontario).
 MONTHLY_CLOUD_FACTOR = np.array([0.47, 0.56, 0.61, 0.65, 0.69, 0.73, 0.76, 0.74, 0.69, 0.58, 0.45, 0.40])
@@ -71,7 +71,7 @@ def estimate_profile(site: Site) -> np.ndarray:
 
 
 def pvwatts_profile(site: Site, api_key: str | None = None, timeout: float = 30) -> np.ndarray:
-    """Hourly AC kWh per kW DC from NREL PVWatts v8 (needs a free key from developer.nrel.gov)."""
+    """Hourly AC kWh per kW DC from NREL PVWatts v8 (needs a free key from developer.nlr.gov)."""
     key = api_key or os.environ.get("NREL_API_KEY")
     if not key:
         raise RuntimeError("Set NREL_API_KEY to use PVWatts data.")

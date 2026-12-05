@@ -34,7 +34,7 @@ python -m solar_sizer.cli --pv 7 --battery 10
 python -m solar_sizer.cli --size --budget 30000
 ```
 
-For real solar data, get a free key at https://developer.nrel.gov/signup/ and set
+For real solar data, get a free key at https://developer.nlr.gov/signup/ and set
 `NREL_API_KEY`, then choose "NREL PVWatts" in the app or pass `--source pvwatts`.
 
 ## How it is checked
